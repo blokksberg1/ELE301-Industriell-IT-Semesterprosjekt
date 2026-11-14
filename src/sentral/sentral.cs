@@ -27,7 +27,7 @@ namespace SENTRAL
                 string sql = File.ReadAllText(
                     Path.Combine(databaseMappe, "adgangskontroll_kommentert.sql"));
 
-                using (SqliteConnection connection = new SqliteConnection(connectionString))
+                using (SqliteConnection connection = new(connectionString))
                 {
                     connection.Open();
 
@@ -42,12 +42,12 @@ namespace SENTRAL
 
             // starter serveren vår som bakgrunnstråd.
 
-            Thread bk = new Thread(() => backgrunnsKommunikasjon(connectionString));
+            Thread bk = new(() => backgrunnsKommunikasjon(connectionString));
             bk.IsBackground = true;
             bk.Start();
 
             Side tilstand = Side.startside;
-            string kommando = "";
+            string kommando;
 
             while (true)
             {
@@ -55,7 +55,8 @@ namespace SENTRAL
                 switch (tilstand)
                 {
                     case Side.startside:
-                        
+
+                        //Console output + input
                         Console.WriteLine("-------- SENTRAL --------\n" +
                                           "       |Hovedmeny|      \n\n" +
                                           "Skriv inn kommando:\n" +
@@ -73,8 +74,18 @@ namespace SENTRAL
                         break;
 
 
+
+
+
+
+
+
+
+
+
                     case Side.adminbruker:
 
+                        //Console output + input
                         Console.WriteLine("-------- SENTRAL --------\n" +
                                           "        |Brukere|      \n\n" +
                                           "Skriv inn kommando:\n" +
@@ -83,6 +94,7 @@ namespace SENTRAL
                                           "5: Startside"
                                           );
                         kommando = Console.ReadLine();
+                        Console.Clear();
 
                         if (kommando == "1")
                         {
@@ -92,28 +104,35 @@ namespace SENTRAL
                         else if (kommando == "2")
                         {
                             slettBruker(connectionString);
-
-                            Console.WriteLine("bruker er nå slettet");
-                            Console.ReadKey();
                             tilstand = Side.startside;
                         }
                         else if (kommando == "3")
                         {
-                            RedigerBruker(connectionString);
+                            redigerBruker(connectionString);
                             tilstand = Side.startside;
                         }
                         else if (kommando == "4")
                         {
                             HentUtBrukerInfo(connectionString);
-                            Console.ReadKey();
                             tilstand = Side.startside;
                         }
                         else if (kommando == "5")
                         { tilstand = Side.startside; }
                         break;
 
+
+
+
+
+
+
+
+
+
+
                     case Side.adminkort:
 
+                        //Console output + input
                         Console.WriteLine("-------- SENTRAL --------\n" +
                                           "      |Kortlesere|      \n\n" +
                                           "Skriv inn kommando:\n" +
@@ -122,35 +141,39 @@ namespace SENTRAL
                                           "5: Startside"
                                           );
                         kommando = Console.ReadLine();
+                        Console.Clear();
 
                         if (kommando == "1")
                         {
                             leggTilKortleser(connectionString);
-                            Console.ReadKey();
                             tilstand = Side.startside;
                         }
                         else if (kommando == "2")
                         {
                             slettKortleser(connectionString);
-                            Console.ReadKey();
                             tilstand = Side.startside;
                         }
                         else if (kommando == "3")
                         {
                             redigerKortleser(connectionString);
-                            Console.ReadKey();
                             tilstand = Side.startside;
                         }
                         else if (kommando == "4")
                         {
                             hentUtKortleserInfo(connectionString);
-                            Console.ReadKey();
                             tilstand = Side.startside;
                         }
                         break;
 
+
+
+
+
+
+
                     case Side.rapport:
 
+                        //Console output + input
                         Console.WriteLine("-------- SENTRAL --------\n" +
                                           "       |Rapporter|      \n\n" +
                                           "Skriv inn kommando:\n" +
@@ -160,154 +183,217 @@ namespace SENTRAL
                         if (kommando == "1")
                         { tilstand = Side.startside; }
                         break;
+
+
+                    case Side.avslutt:
+                        Environment.Exit(0);
+                        break;
                 }
             }
         }
 
-        // bruker admin kommandoer
-        static void slettBruker(string connectionString)
-        {
-            // hvem sletter vi
-            Console.Clear();
-            Console.WriteLine("Hva er primærnøkkelen:");
-            string primekey = Console.ReadLine();
 
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+
+        //BRUKER-METODER
+        static void leggtilBruker(string connectionString)
+        {
+            // User info input
+            Console.WriteLine("Oppgi brukerID:");
+            string brukerid = Console.ReadLine();
+
+            //Sjekk om bruker eksisterer
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = "DELETE FROM Brukar WHERE brukar_id = @id";
-                    command.Parameters.AddWithValue("@id", primekey);
-                    command.ExecuteNonQuery();
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Brukar WHERE brukar_id = @brukerid)";
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
+                    if (command.ExecuteScalar() is not 0L)
+                    {
+                        Console.WriteLine("BrukerID opptatt. Trykk en tast for å fortsette...");
+                        Console.ReadKey();
+                        return;
+                    }
                 }
             }
-        }
 
-        static void leggtilBruker(string connectionString)
-        {
-            // oppgiing av al info
-            Console.Clear();
-            Console.WriteLine("Hva er bruker id:");
-            string primekey = Console.ReadLine();
 
-            Console.WriteLine("Hva er kort ID:");
+            //Hvis ledig
+            Console.WriteLine("Oppgi kort ID:");
             string kortid = Console.ReadLine();
 
-            Console.WriteLine("Hva er fornavnet:");
-            string fornavnet = Console.ReadLine();
+            Console.WriteLine("Oppgi fornavn:");
+            string fornavn = Console.ReadLine();
 
-            Console.WriteLine("Hva er etternavnet:");
-            string etternavnet = Console.ReadLine();
+            Console.WriteLine("Oppgi etternavn:");
+            string etternavn = Console.ReadLine();
 
-            Console.WriteLine("Hva er eposten:");
+            Console.WriteLine("Oppgi eposten:");
             string epost = Console.ReadLine();
 
-            Console.WriteLine("Hva er pinkoden:");
+            Console.WriteLine("Oppgi pinkoden:");
             string pinkode = Console.ReadLine();
 
             // lagring av info i databasen
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
                     command.CommandText = @"INSERT INTO Brukar
-    (brukar_id, kort_id, fornavn, etternavn, epost, pin)
-    VALUES (@id, @kortid, @fornavn, @etternavn, @epost, @pin)";
+                                        (brukar_id, kort_id, fornavn, etternavn, epost, pin)
+                                        VALUES (@brukerid, @kortid, @fornavn, @etternavn, @epost, @pin)";
 
-                    command.Parameters.AddWithValue("@id", primekey);
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
                     command.Parameters.AddWithValue("@kortid", kortid);
-                    command.Parameters.AddWithValue("@fornavn", fornavnet);
-                    command.Parameters.AddWithValue("@etternavn", etternavnet);
+                    command.Parameters.AddWithValue("@fornavn", fornavn);
+                    command.Parameters.AddWithValue("@etternavn", etternavn);
                     command.Parameters.AddWithValue("@epost", epost);
                     command.Parameters.AddWithValue("@pin", pinkode);
 
                     command.ExecuteNonQuery();
                 }
             }
+            Console.WriteLine("Bruker opprettet. Trykk en tast for å fortsette...");
+            Console.ReadKey();
         }
 
-        static void RedigerBruker(string connectionString)
+
+
+        static void slettBruker(string connectionString)
         {
-            // hvem vil vi redigere
-            Console.Clear();
-            Console.WriteLine("hvem vil du redigerer");
+            // hvem sletter vi
+            Console.WriteLine("Oppgi brukerID:");
             string brukerid = Console.ReadLine();
 
-            // hva vil du redigerer
-            Console.WriteLine("hva vil du redigere idag:\n" +
-            "1: fornavn\n" +
-            "2: etternavn\n" +
-            "3: epost\n" +
-            "4: pin\n");
+            //Sjekk om bruker eksisterer
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Brukar WHERE brukar_id = @brukerid)";
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
+                    if (command.ExecuteScalar() is 0L)
+                    {
+                        Console.WriteLine("Fant ingen bruker med oppgitt ID. Trykk en tast...");
+                        Console.ReadKey();
+                        return;
+                    }
+                }
+            }
+
+            //Hvis bruker funnet
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "DELETE FROM Brukar WHERE brukar_id = @brukerid";
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
+                    command.ExecuteNonQuery();
+                }
+            }
+            Console.WriteLine("Bruker slettet. Trykk en tast for å fortsette...");
+            Console.ReadKey();
+        }
+
+
+
+        static void redigerBruker(string connectionString)
+        {
+            // hvem vil vi redigere
+            Console.WriteLine("Oppgi bruker: ");
+            string brukerid = Console.ReadLine();
+
+            //Sjekk om bruker eksisterer
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Brukar WHERE brukar_id = @brukerid)";
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
+                    if (command.ExecuteScalar() is 0L)
+                    {
+                        Console.WriteLine("Fant ingen bruker med oppgitt ID. Trykk en tast for å fortsette...");
+                        Console.ReadKey();
+                        return;
+                    }
+                }
+            }
+
+            // hva vil du redigere
+            Console.WriteLine("Rediger:\n" +
+            "1: Fornavn\n" +
+            "2: Etternavn\n" +
+            "3: E-post\n" +
+            "4: PIN-kode\n");
 
             string svar = Console.ReadLine();
+
             string nytekst = "";
             string kolonne = "";
+
+            Console.Clear();
 
             // redigerering
             if (svar == "1")
             {
-                Console.Clear();
-                Console.WriteLine("Hva vil du det nye navnet skal være:");
+                Console.WriteLine("Oppgi nytt fornavn:");
                 nytekst = Console.ReadLine();
                 kolonne = "fornavn";
             }
             else if (svar == "2")
             {
-                Console.Clear();
-                Console.WriteLine("Hva vil du det nye navnet skal være:");
+                Console.WriteLine("Oppgi nytt etternavn:");
                 nytekst = Console.ReadLine();
                 kolonne = "etternavn";
             }
             else if (svar == "3")
             {
-                Console.Clear();
-                Console.WriteLine("Hva vil du den nye eposten skal være:");
+                Console.WriteLine("Oppgi ny epost:");
                 nytekst = Console.ReadLine();
                 kolonne = "epost";
             }
             else if (svar == "4")
             {
-                Console.Clear();
-                Console.WriteLine("Hva vil du den nye pinkoden skal være:");
+                Console.WriteLine("Oppgi ny PIN-kode:");
                 nytekst = Console.ReadLine();
                 kolonne = "pin";
             }
 
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = $"UPDATE Brukar SET {kolonne} = @nytekst WHERE brukar_id = @id";
+                    command.CommandText = $"UPDATE Brukar SET {kolonne} = @nytekst WHERE brukar_id = @brukerid";
 
                     command.Parameters.AddWithValue("@nytekst", nytekst);
-                    command.Parameters.AddWithValue("@id", brukerid);
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
 
                     command.ExecuteNonQuery();
                 }
             }
+            Console.WriteLine("Bruker oppdatert. Trykk en tast for å fortsette...");
+            Console.ReadKey();
         }
+
+
 
         static void HentUtBrukerInfo(string connectionString)
         {
-            Console.Clear();
             Console.WriteLine("vær vennlig og oppgi bruker til person du vil ha info om:");
-            string kortid = Console.ReadLine();
-            skrivUtBrukerInfo(kortid, connectionString);
-        }
-
-        static void skrivUtBrukerInfo(string id, string connectionString)
-        {
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            string brukerid = Console.ReadLine();
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = "SELECT * FROM Brukar WHERE brukar_id = @id";
-                    command.Parameters.AddWithValue("@id", id);
+                    command.CommandText = "SELECT * FROM Brukar WHERE brukar_id = @brukerid";
+                    command.Parameters.AddWithValue("@brukerid", brukerid);
 
                     using (SqliteDataReader reader = command.ExecuteReader())
                     {
@@ -318,29 +404,54 @@ namespace SENTRAL
                         Console.WriteLine("Epost: " + reader["epost"]);
                         Console.WriteLine("KortID: " + reader["kort_id"]);
                         Console.WriteLine("PIN: " + reader["pin"]);
+                        Console.WriteLine("Trykk en tast for å fortsette...");
+                        Console.ReadKey();
                     }
                 }
             }
+
         }
 
-        // kortleser admin kommandoer
+
+
+
+
+
+
+        // KORTLESER-METODER
         static void leggTilKortleser(string connectionString)
         {
-            Console.Clear();
-            Console.WriteLine("hva er kortleseriden?:");
+            Console.WriteLine("Oppgi kortleserID:");
             string kortleserid = Console.ReadLine();
 
-            Console.WriteLine("hvilke rom nummer har kortleserene?:");
+            //Sjekk om kortleser eksisterer
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Kortleser WHERE kortlesar_nr = @kortleserid)";
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
+                    if (command.ExecuteScalar() is not 0L)
+                    {
+                        Console.WriteLine("KortleserID opptatt. Trykk en tast for å fortsette...");
+                        Console.ReadKey();
+                        return;
+                    }
+                }
+            }
+
+            Console.WriteLine("Oppgi romnummer for kortleser:");
             string romnummer = Console.ReadLine();
 
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
                     command.CommandText = @"INSERT INTO Kortleser
-            (kortlesar_nr, romnummer)
-            VALUES (@kortleserid, @romnummer)";
+                                        (kortlesar_nr, romnummer)
+                                        VALUES (@kortleserid, @romnummer)";
 
                     command.Parameters.AddWithValue("@kortleserid", kortleserid);
                     command.Parameters.AddWithValue("@romnummer", romnummer);
@@ -350,70 +461,126 @@ namespace SENTRAL
             }
         }
 
+
+
+
         static void slettKortleser(string connectionString)
         {
             // hvem sletter vi
-            Console.Clear();
-            Console.WriteLine("Hva er primærnøkkelen:");
-            string primekey = Console.ReadLine();
+            Console.WriteLine("Oppgi kortleserID:");
+            string kortleserid = Console.ReadLine();
 
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            //Sjekk om kortleser eksisterer
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Kortleser WHERE kortlesar_nr = @kortleserid)";
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
+                    if (command.ExecuteScalar() is 0L)
+                    {
+                        Console.WriteLine("Fant ingen kortleser med oppgitt ID. Trykk en tast...");
+                        Console.ReadKey();
+                        return;
+                    }
+                }
+            }
+
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
                     command.CommandText = "DELETE FROM Kortleser WHERE kortlesar_nr = @kortleserid";
-                    command.Parameters.AddWithValue("@kortleserid", primekey);
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
 
                     command.ExecuteNonQuery();
                 }
             }
         }
+
+
+
 
         static void redigerKortleser(string connectionString)
         {
-            // hvem redigers og hva
-            Console.Clear();
-            Console.WriteLine("hvem vil du redigerer");
+            //Input: kortleserID
+            Console.WriteLine("Oppgi kortleserID");
             string kortleserid = Console.ReadLine();
 
-            Console.WriteLine("hva vil du at rommet skal være");
-            string romnummer = Console.ReadLine();
-
-            // database oppdatering
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            //Sjekk om kortleser eksisterer
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = "UPDATE Kortleser SET romnummer = @romnummer WHERE kortlesar_nr = @id";
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Kortleser WHERE kortlesar_nr = @kortleserid)";
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
+                    if (command.ExecuteScalar() is 0L)
+                    {
+                        Console.WriteLine("Fant ingen kortleser med oppgitt ID. Trykk en tast...");
+                        Console.ReadKey();
+                        return;
+                    }
+                }
+            }
+
+            //Input: ny plassering
+            Console.WriteLine("Oppgi ny plassering (romnr)");
+            string romnummer = Console.ReadLine();
+
+            //Oppdater database
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "UPDATE Kortleser SET romnummer = @romnummer WHERE kortlesar_nr = @kortleserid";
 
                     command.Parameters.AddWithValue("@romnummer", romnummer);
-                    command.Parameters.AddWithValue("@id", kortleserid);
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
 
                     command.ExecuteNonQuery();
                 }
             }
         }
 
+
+
+
         static void hentUtKortleserInfo(string connectionString)
         {
-            Console.Clear();
+            //Input: kortleserID
             Console.WriteLine("vær vennlig og oppgi kortleserId-en til kortleseren du vil ha info om:");
-            string kortid = Console.ReadLine();
-            skrivUtKortleserInfo(kortid, connectionString);
-        }
+            string kortleserid = Console.ReadLine();
 
-        static void skrivUtKortleserInfo(string kortleserid, string connectionString)
-        {
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            //Sjekk om kortleser eksisterer
+            using (SqliteConnection connection = new(connectionString))
+            {
+                connection.Open();
+                using (SqliteCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT EXISTS(SELECT 1 FROM Kortleser WHERE kortlesar_nr = @kortleserid)";
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
+                    if (command.ExecuteScalar() is 0L)
+                    {
+                        Console.WriteLine("Fant ingen kortleser med oppgitt ID. Trykk en tast...");
+                        Console.ReadKey();
+                        return;
+                    }
+                }
+            }
+
+            //Utskrift fra database
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
 
                 using (SqliteCommand command = connection.CreateCommand())
                 {
-                    command.CommandText = "SELECT * FROM Kortleser WHERE kortlesar_nr = @Kortleserid";
-                    command.Parameters.AddWithValue("@Kortleserid", kortleserid);
+                    command.CommandText = "SELECT * FROM Kortleser WHERE kortlesar_nr = @kortleserid";
+                    command.Parameters.AddWithValue("@kortleserid", kortleserid);
 
                     using (SqliteDataReader reader = command.ExecuteReader())
                     {
@@ -421,15 +588,25 @@ namespace SENTRAL
 
                         Console.WriteLine("KortleserId: " + reader["kortlesar_nr"]);
                         Console.WriteLine("Romnummer: " + reader["romnummer"]);
+                        Console.WriteLine("Trykk en tast for å fortsette...");
+                        Console.ReadKey();
                     }
                 }
             }
         }
 
+
+
+
+
+
+
+
+
         // funksjoner som endrer på kortleser logger
         static bool sjekkAvKort(string pin, string kortid, string connectionString)
         {
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
                 using (SqliteCommand command = connection.CreateCommand())
@@ -446,11 +623,18 @@ namespace SENTRAL
             }
         }
 
+
+
+
+
+
+
+
         static void Loggføring(string connectionString, string melding, string kortleser, string kort, int godkjent)
         {
             string tidspunkt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            using (SqliteConnection connection = new(connectionString))
             {
                 connection.Open();
 
@@ -482,9 +666,17 @@ namespace SENTRAL
             }
         }
 
+
+
+
+
+
+
+
+
         static void LoggføringsValg(bool hvaskjer, string kortId, string kortleserId, string connectionString)
         {
-            using (SqliteConnection connection = new SqliteConnection(connectionString))
+            using (SqliteConnection connection = new(connectionString))
             {
                 int godkjent = 0;
                 connection.Open();
@@ -516,6 +708,18 @@ namespace SENTRAL
             }
         }
 
+
+
+
+
+
+
+
+
+
+
+
+
         static void backgrunnsKommunikasjon(string connectionString)
         {
             // oppsett av variabler osm skal burkes
@@ -525,8 +729,8 @@ namespace SENTRAL
             string sendtTekst;
 
             // lager en server
-            Socket lytteSokkel = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            IPEndPoint serverEP = new IPEndPoint(IPAddress.Parse("127.0.0.1"), 9050);
+            Socket lytteSokkel = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            IPEndPoint serverEP = new(IPAddress.Parse("127.0.0.1"), 9050);
             lytteSokkel.Bind(serverEP);
             lytteSokkel.Listen(10);
 
@@ -565,7 +769,7 @@ namespace SENTRAL
                     string kortID = informasjon[0];
                     string pin = informasjon[1];
                     string kortleserId = informasjon[2];
-                    
+
 
                     bool svar = sjekkAvKort(pin, kortID, connectionString);
 
@@ -582,7 +786,7 @@ namespace SENTRAL
                         bool godkjentEllerIkke = false;
                         data = BitConverter.GetBytes(godkjentEllerIkke);
                         kommSokkel.Send(data, data.Length, SocketFlags.None);
-                        
+
                     }
 
                     LoggføringsValg(svar, kortID, kortleserId, connectionString);
